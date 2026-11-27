@@ -12,15 +12,37 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Extract Source Parts
+      - name: Install Unzip
+        run: sudo apt-get install -y unzip
+
+      - name: Extract Source Part 1
         run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip
-          unzip -o RG_MOD_SNARAH_LINKED-part1.zip -d .
-          unzip -o RG_MOD_SNARAH_LINKED-part2.zip -d .
+          test -s RG_MOD_SNARAH_LINKED-part1.zip
+          unzip -tq RG_MOD_SNARAH_LINKED-part1.zip
+          unzip -oq RG_MOD_SNARAH_LINKED-part1.zip -d .
+
+      - name: Extract Source Part 2 If Valid
+        run: |
+          if [ -s RG_MOD_SNARAH_LINKED-part2.zip ]; then
+            if unzip -tq RG_MOD_SNARAH_LINKED-part2.zip; then
+              unzip -oq RG_MOD_SNARAH_LINKED-part2.zip -d .
+            else
+              echo "Part 2 is invalid, skipping."
+            fi
+          else
+            echo "Part 2 is empty, skipping."
+          fi
+
+      - name: Check Project Files
+        run: |
+          PROJECT="R3PMOD/R3PMOD/R3PMOD"
+          test -f "$PROJECT/gradlew"
+          test -f "$PROJECT/settings.gradle"
+          test -f "$PROJECT/app/build.gradle"
+          echo "Project files found."
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -31,17 +53,23 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install NDK
-        run: sdkmanager "ndk;24.0.8215888"
+      - name: Install Android Components
+        run: |
+          sdkmanager --install \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "ndk;24.0.8215888"
 
-      - name: Build APK
+      - name: Build Debug APK
         working-directory: R3PMOD/R3PMOD/R3PMOD
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew --no-daemon assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: RG-MOD-APK
           path: R3PMOD/R3PMOD/R3PMOD/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
