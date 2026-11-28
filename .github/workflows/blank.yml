@@ -15,18 +15,30 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Check ZIP Files
+        run: |
+          test -f RG_MOD_PANEL_FIXED-part1.zip
+          test -f RG_MOD_PANEL_FIXED-part2.zip
+          unzip -tq RG_MOD_PANEL_FIXED-part1.zip
+          unzip -tq RG_MOD_PANEL_FIXED-part2.zip
+          echo "Both ZIP files are valid"
+
       - name: Extract Source Part 1
         run: |
-          unzip -tq RG_MOD_SNARAH_LINKED-part1.zip
-          unzip -oq RG_MOD_SNARAH_LINKED-part1.zip -d .
+          unzip -oq RG_MOD_PANEL_FIXED-part1.zip -d .
 
       - name: Extract Source Part 2
         run: |
-          if [ -s RG_MOD_SNARAH_LINKED-part2.zip ] && unzip -tq RG_MOD_SNARAH_LINKED-part2.zip >/dev/null 2>&1; then
-            unzip -oq RG_MOD_SNARAH_LINKED-part2.zip -d .
-          else
-            echo "Part 2 empty or invalid - skipped"
-          fi
+          unzip -oq RG_MOD_PANEL_FIXED-part2.zip -d .
+
+      - name: Check Project
+        run: |
+          PROJECT="RG_MOD_PANEL_FIXED"
+          test -f "$PROJECT/gradlew"
+          test -f "$PROJECT/settings.gradle"
+          test -f "$PROJECT/build.gradle"
+          test -f "$PROJECT/app/build.gradle"
+          echo "Project structure OK"
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -38,28 +50,23 @@ jobs:
         run: |
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
+
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
           test -n "$SDKMANAGER"
+
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+
           yes | "$SDKMANAGER" --licenses || true
+
           "$SDKMANAGER" --install \
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0" \
             "ndk;24.0.8215888"
 
-      - name: Check Project
-        run: |
-          PROJECT="R3PMOD/R3PMOD/R3PMOD"
-          test -f "$PROJECT/gradlew"
-          test -f "$PROJECT/settings.gradle"
-          test -f "$PROJECT/build.gradle"
-          test -f "$PROJECT/app/build.gradle"
-          echo "Project structure OK"
-
       - name: Build APK
-        working-directory: R3PMOD/R3PMOD/R3PMOD
+        working-directory: RG_MOD_PANEL_FIXED
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug --stacktrace
@@ -68,6 +75,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RG-MOD-APK
-          path: R3PMOD/R3PMOD/R3PMOD/app/build/outputs/apk/debug/*.apk
+          path: RG_MOD_PANEL_FIXED/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
+
